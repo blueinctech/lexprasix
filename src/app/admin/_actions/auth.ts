@@ -10,6 +10,7 @@ import { newPasswordSchema } from "@/lib/auth/password";
 import { loginWithPassword, redeemToken, requestPasswordReset, verifyTwoFactorLogin } from "@/lib/auth/service";
 import { destroySession } from "@/lib/auth/session";
 import { getRequestContext } from "@/lib/security/request";
+import { TURNSTILE_FAILED, verifyTurnstile } from "@/lib/security/turnstile";
 
 const email = z
   .email({ error: "Enter a valid email address" })
@@ -19,7 +20,9 @@ const email = z
 export async function login(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const parsed = z.object({ email, password: z.string().min(1, { error: "Enter your password" }).max(200), next: z.string().max(300).optional() }).safeParse(Object.fromEntries(fd));
   if (!parsed.success) return invalid(parsed.error);
-  const result = await loginWithPassword({ ...parsed.data, ctx: await getRequestContext() });
+  const ctx = await getRequestContext();
+  if (!(await verifyTurnstile(fd.get("cf-turnstile-response"), ctx.ip))) return fail(TURNSTILE_FAILED);
+  const result = await loginWithPassword({ ...parsed.data, ctx });
   if (!result.ok) return fail(result.error);
   redirect(result.redirectTo);
 }
@@ -35,7 +38,9 @@ export async function verifyLogin(_prev: ActionState, fd: FormData): Promise<Act
 export async function forgotPassword(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const parsed = z.object({ email }).safeParse(Object.fromEntries(fd));
   if (!parsed.success) return invalid(parsed.error);
-  const result = await requestPasswordReset({ email: parsed.data.email, ctx: await getRequestContext() });
+  const ctx = await getRequestContext();
+  if (!(await verifyTurnstile(fd.get("cf-turnstile-response"), ctx.ip))) return fail(TURNSTILE_FAILED);
+  const result = await requestPasswordReset({ email: parsed.data.email, ctx });
   if (!result.ok) return fail(result.error);
   return ok("If that email belongs to an active account, we've sent a link to reset the password. It expires in 60 minutes.");
 }
@@ -46,7 +51,9 @@ export async function setPassword(_prev: ActionState, fd: FormData): Promise<Act
     .refine((v) => v.password === v.confirm, { error: "The passwords don't match", path: ["confirm"] })
     .safeParse(Object.fromEntries(fd));
   if (!parsed.success) return invalid(parsed.error);
-  const result = await redeemToken({ ...parsed.data, ctx: await getRequestContext() });
+  const ctx = await getRequestContext();
+  if (!(await verifyTurnstile(fd.get("cf-turnstile-response"), ctx.ip))) return fail(TURNSTILE_FAILED);
+  const result = await redeemToken({ ...parsed.data, ctx });
   if (!result.ok) return fail(result.error);
   redirect(result.redirectTo);
 }

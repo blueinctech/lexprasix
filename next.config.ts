@@ -5,13 +5,13 @@ const mediaUrl = (process.env.NEXT_PUBLIC_MEDIA_URL || "").replace(/\/$/, "");
 // Third parties the public site legitimately loads (see docs/WORDPRESS_PLUGIN_AUDIT.md).
 const CSP = [
   "default-src 'self'",
-  // Next.js inline bootstrap + GTM/GA/Ads, Tawk.to, Trustindex. Nonces would force every page dynamic.
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://*.google-analytics.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://embed.tawk.to https://*.tawk.to https://cdn.jsdelivr.net https://cdn.trustindex.io`,
+  // Next.js inline bootstrap + GTM/GA/Ads, Tawk.to, Trustindex, Cloudflare Turnstile. Nonces would force every page dynamic.
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://*.google-analytics.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://embed.tawk.to https://*.tawk.to https://cdn.jsdelivr.net https://cdn.trustindex.io https://challenges.cloudflare.com`,
   "style-src 'self' 'unsafe-inline' https://embed.tawk.to https://*.tawk.to https://fonts.googleapis.com https://cdn.trustindex.io",
   `img-src 'self' data: blob: https:`,
   "font-src 'self' data: https://*.tawk.to https://fonts.gstatic.com https://cdn.trustindex.io",
   `connect-src 'self' https: wss://*.tawk.to${process.env.NODE_ENV === "development" ? " ws: http://localhost:*" : ""}`,
-  "frame-src https://calendly.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com https://maps.google.com https://*.tawk.to https://td.doubleclick.net https://www.googletagmanager.com",
+  "frame-src https://challenges.cloudflare.com https://calendly.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com https://maps.google.com https://*.tawk.to https://td.doubleclick.net https://www.googletagmanager.com",
   "media-src 'self' https:",
   "object-src 'none'",
   "base-uri 'self'",

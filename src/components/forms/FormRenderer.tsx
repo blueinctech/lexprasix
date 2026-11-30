@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { submitFormAction } from "@/app/actions/forms";
+import { Turnstile, TURNSTILE_PROMPT, useTurnstileEnabled } from "@/components/security/Turnstile";
 import type { SubmitResult } from "@/forms/server";
 import type { FieldDef, FormDefinition, NoteDef } from "@/forms/types";
 import { validateFields, type FieldErrors, type FormValues } from "@/forms/validate";
@@ -52,6 +53,9 @@ export function FormRenderer({ def, compact = false, initialValues }: { def: For
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [pending, startTransition] = useTransition();
   const [honeypot, setHoneypot] = useState("");
+  const turnstileOn = useTurnstileEnabled();
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileRound, setTurnstileRound] = useState(0);
   const idempotencyKey = useRef<string>("");
   const startedAt = useRef<number>(0);
   const topRef = useRef<HTMLDivElement>(null);
@@ -168,16 +172,19 @@ export function FormRenderer({ def, compact = false, initialValues }: { def: For
     setErrors(errs);
     if (Object.keys(errs).length) return focusFirstError(errs);
     if (Object.values(uploads).flat().some((u) => u.status === "uploading")) return;
+    if (turnstileOn && !turnstileToken) return setResult({ status: "error", message: TURNSTILE_PROMPT });
     startTransition(async () => {
       const params = new URLSearchParams(window.location.search);
       const utm = Object.fromEntries([...params.entries()].filter(([k]) => k.startsWith("utm_")));
       let res: SubmitResult;
       try {
-        res = await submitFormAction({ formId: def.id, values, website: honeypot, elapsedMs: Date.now() - startedAt.current, idempotencyKey: idempotencyKey.current, pagePath: window.location.pathname, utm });
+        res = await submitFormAction({ formId: def.id, values, website: honeypot, elapsedMs: Date.now() - startedAt.current, idempotencyKey: idempotencyKey.current, pagePath: window.location.pathname, utm, turnstileToken });
       } catch {
         res = { status: "error", message: "We couldn't reach the server. Check your connection and try again — your answers are still here." };
       }
       setResult(res);
+      // Each security-check token works once; get a fresh one for a retry.
+      if (res.status !== "success") setTurnstileRound((n) => n + 1);
       if (res.status === "invalid") {
         setErrors(res.errors);
         // Jump to the first step that has an error.
@@ -290,6 +297,8 @@ export function FormRenderer({ def, compact = false, initialValues }: { def: For
             {result.message}
           </p>
         )}
+
+        {isLast && <Turnstile onToken={setTurnstileToken} resetSignal={turnstileRound} action={def.id} className="mt-8 min-h-[65px] w-full max-w-[400px]" />}
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
           {step > 0 && (

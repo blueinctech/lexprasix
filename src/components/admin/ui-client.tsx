@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, startTransition, useActionState, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { Turnstile } from "@/components/security/Turnstile";
 import { Icon } from "@/components/ui/Icon";
 import { IDLE, type ActionState } from "@/lib/admin/types";
 import { btn, cx, type ButtonVariant } from "./ui";
@@ -17,6 +18,18 @@ export type FormAction = (prev: ActionState, formData: FormData) => Promise<Acti
 
 /** Pending state of the enclosing ActionForm (which dispatches without a native form action). */
 const PendingContext = createContext(false);
+
+/** Cloudflare Turnstile check for sign-in forms. Resets after each submit, since a token works once. */
+export function TurnstileField() {
+  const pending = useContext(PendingContext);
+  const [round, setRound] = useState(0);
+  const was = useRef(pending);
+  useEffect(() => {
+    if (was.current && !pending) setRound((n) => n + 1);
+    was.current = pending;
+  }, [pending]);
+  return <Turnstile resetSignal={round} action="admin-auth" />;
+}
 
 export function SubmitButton({ children, pendingLabel = "Saving…", variant = "primary", small, name, value, confirm }: { children: ReactNode; pendingLabel?: string; variant?: ButtonVariant; small?: boolean; name?: string; value?: string; confirm?: string }) {
   const formPending = useFormStatus().pending;
