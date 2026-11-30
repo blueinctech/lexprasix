@@ -14,7 +14,9 @@ const PUBLIC_ADMIN = /^\/admin\/(login|forgot-password|reset-password|accept-inv
 const isProduction = process.env.SITE_ENV === "production" || process.env.VERCEL_ENV === "production";
 
 type RedirectRule = { destination: string; statusCode: number };
-const REDIRECT_TTL_MS = 60_000;
+// Refreshed rarely so the database can sleep between visits (each check wakes it). New
+// admin redirects apply within 10 minutes; new content is found at once via the forced refresh.
+const REDIRECT_TTL_MS = 10 * 60_000;
 let redirectCache: { at: number; map: Map<string, RedirectRule> } | null = null;
 let redirectLoad: Promise<Map<string, RedirectRule>> | null = null;
 
@@ -145,8 +147,8 @@ function withHeaders(res: NextResponse, admin = false, host = "") {
   return res;
 }
 
-/** Scheduled articles: ask the site to publish anything now due, at most once a minute per instance (see /api/publish-due). */
-const PUBLISH_CHECK_MS = 60_000;
+/** Scheduled articles: ask the site to publish anything now due, at most every 5 minutes per instance (see /api/publish-due). */
+const PUBLISH_CHECK_MS = 5 * 60_000;
 let lastPublishCheck = 0;
 function publishDueInBackground(request: NextRequest, event: NextFetchEvent) {
   if (Date.now() - lastPublishCheck < PUBLISH_CHECK_MS) return;

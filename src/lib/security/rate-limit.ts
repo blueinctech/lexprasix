@@ -31,7 +31,8 @@ export const RATE_LIMITS = {
 } as const satisfies Record<string, { limit: number; windowSeconds: number }>;
 
 export type RateLimitPolicy = keyof typeof RATE_LIMITS;
-export type RateLimitResult = { success: boolean; retryAfterSeconds: number };
+/** `unavailable`: the counter couldn't be read (database down), so the action was refused to be safe. */
+export type RateLimitResult = { success: boolean; retryAfterSeconds: number; unavailable?: boolean };
 
 export function windowStart(nowMs: number, windowSeconds: number): number {
   const span = windowSeconds * 1000;
@@ -55,7 +56,7 @@ export async function rateLimit(policy: RateLimitPolicy, key: string): Promise<R
   } catch (err) {
     // Fail closed: if we can't count, we don't allow the abuse-prone action.
     logger.error("Rate limiter error", { policy, err });
-    return { success: false, retryAfterSeconds: 30 };
+    return { success: false, retryAfterSeconds: 30, unavailable: true };
   }
 }
 
@@ -66,7 +67,7 @@ export async function rateLimitAll(checks: Array<[RateLimitPolicy, string | null
   );
   const failed = results.filter((r) => !r.success);
   if (failed.length === 0) return { success: true, retryAfterSeconds: 0 };
-  return { success: false, retryAfterSeconds: Math.max(...failed.map((r) => r.retryAfterSeconds)) };
+  return { success: false, retryAfterSeconds: Math.max(...failed.map((r) => r.retryAfterSeconds)), unavailable: failed.some((r) => r.unavailable) || undefined };
 }
 
 /** Housekeeping: drop counters older than the longest window. */

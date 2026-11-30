@@ -43,7 +43,11 @@ export async function loginWithPassword(opts: { email: string; password: string;
     ["loginByEmailAll", emailKey(email)],
     ["loginByIp", ctx.ipHash ?? "unknown"],
   ]);
-  if (!limited.success) return { ok: false, error: "Too many sign-in attempts. Please wait a few minutes and try again." };
+  if (!limited.success) {
+    // Don't blame the user when the real problem is that the database can't be reached.
+    if (limited.unavailable) return { ok: false, error: "Sign-in is temporarily unavailable. Please try again in a few minutes." };
+    return { ok: false, error: "Too many sign-in attempts. Please wait a few minutes and try again." };
+  }
 
   const user = await findByEmail(email);
   if (!user || !user.isActive || !user.passwordHash) {

@@ -3,7 +3,7 @@ import { publishScheduled } from "@/lib/jobs";
 import { logger } from "@/lib/security/logger";
 
 // Publishes scheduled content whose time has come. Called in the background by
-// the proxy (at most once a minute per server instance) so scheduled articles go
+// the proxy (at most every 5 minutes per server instance) so scheduled articles go
 // live even if Vercel Cron doesn't run. It only ever does what is already due,
 // so it needs no secret; a short throttle keeps repeated calls cheap.
 
