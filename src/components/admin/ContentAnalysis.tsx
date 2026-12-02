@@ -26,12 +26,24 @@ const ORDER: Record<Rating, number> = { bad: 0, ok: 1, good: 2, na: 3 };
 
 type Snapshot = { html: string; featured: { url: string; alt: string } | null; keyword: string; title: string; seoTitle: string; description: string; excerpt: string; slug: string };
 
+/**
+ * Article Custom HTML blocks are stored as code in an attribute; unpack them so
+ * Yoast counts their words like normal text. Scripts and styles are dropped
+ * (their contents aren't words). This copy is only analysed, never shown.
+ */
+function unpackCustomHtml(html: string): string {
+  const decode = (v: string) => v.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  return html.replace(/<div data-custom-html="([^"]*)"><\/div>/g, (_m, code: string) =>
+    `<div>${decode(code).replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, "")}</div>`,
+  );
+}
+
 function read(form: HTMLFormElement): Snapshot {
   const fd = new FormData(form);
   const v = (k: string) => String(fd.get(k) ?? "");
   const fi = form.querySelector<HTMLInputElement>("input[name=featuredImageId]");
   const featured = fi?.value && fi.dataset.url ? { url: fi.dataset.url, alt: fi.dataset.alt ?? "" } : null;
-  return { html: v("html"), featured, keyword: v("seo_focusKeyphrase").trim(), title: v("title"), seoTitle: v("seo_title"), description: v("seo_description"), excerpt: v("excerpt"), slug: v("slug") };
+  return { html: unpackCustomHtml(v("html")), featured, keyword: v("seo_focusKeyphrase").trim(), title: v("title"), seoTitle: v("seo_title"), description: v("seo_description"), excerpt: v("excerpt"), slug: v("slug") };
 }
 
 async function analyse(s: Snapshot, titleSuffix: string): Promise<Result> {

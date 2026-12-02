@@ -13,7 +13,7 @@ import { fail, ok, type ActionState } from "@/lib/admin/types";
 import { audit } from "@/lib/audit";
 import type { CurrentUser } from "@/lib/auth/current";
 import { can } from "@/lib/auth/permissions";
-import { plainText, readingMinutes, sanitizeRichHtml } from "@/lib/sanitize";
+import { expandCustomHtml, plainText, readingMinutes, sanitizeRichHtml } from "@/lib/sanitize";
 
 const schema = z.object({
   title: z.string().trim().min(1, { error: "Enter a title" }).max(200),
@@ -77,7 +77,9 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
     }
 
     const html = normaliseMediaHtml(sanitizeRichHtml(parsed.data.html, { customHtml: true }));
-    const excerpt = parsed.data.excerpt || plainText(html).slice(0, 280);
+    // Text inside Custom HTML blocks counts towards the excerpt and reading time too.
+    const shown = expandCustomHtml(html);
+    const excerpt = parsed.data.excerpt || plainText(shown).slice(0, 280);
     const bodyChanged = !prev || prev.html !== html;
     const now = new Date();
     const values = {
@@ -91,7 +93,7 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
       publishedAt: publishNow ? now : st.publishedAt,
       // Readers see "Updated" when the body of a live article changes.
       contentUpdatedAt: prev?.status === "published" && bodyChanged ? now : (prev?.contentUpdatedAt ?? (publishNow ? now : st.publishedAt)),
-      readingMinutes: readingMinutes(html),
+      readingMinutes: readingMinutes(shown),
       commentsOpen: form.commentsOpen === "on",
       seo: parseSeo(form, prev?.seo),
       updatedById: user.id,

@@ -121,3 +121,26 @@ test("custom HTML in an article survives saving and shows as real HTML in the pr
   await page.getByRole("button", { name: "Edit the selected custom HTML" }).click();
   await expect(page.getByLabel("HTML code")).toHaveValue(/fee-box/);
 });
+
+test("words inside a custom HTML block count in the SEO & readability analysis", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/admin/login/");
+  await page.getByLabel("Email").fill(admin().email);
+  await page.getByLabel(/^Password/).fill(admin().password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/admin\/$/, { timeout: 30_000 });
+
+  await page.goto("/admin/posts/new/");
+  await page.getByLabel("Title").first().fill("Custom HTML analysis");
+  await page.getByLabel("Article").click();
+  await page.keyboard.type("Intro.");
+  const words = Array.from({ length: 40 }, (_, i) => `word${i}`).join(" ");
+  await page.getByRole("button", { name: "Insert custom HTML" }).click();
+  await page.getByLabel("HTML code").fill(`<div class="x"><p>${words}.</p></div><script>var hidden = "not counted";</script>`);
+  await page.getByRole("button", { name: "Insert", exact: true }).click();
+
+  const panel = page.locator("div").filter({ has: page.getByRole("heading", { name: "SEO & readability" }) }).filter({ has: page.getByRole("tablist") }).last();
+  await panel.getByLabel("Focus keyphrase").fill("word5");
+  const length = panel.locator("li").filter({ hasText: /Text length/ });
+  await expect(length).toContainText(/contains 4[01] words/, { timeout: 60_000 });
+});
