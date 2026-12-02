@@ -12,7 +12,7 @@ import { saveRevision } from "@/lib/admin/revisions";
 import { fail, ok, type ActionState } from "@/lib/admin/types";
 import { audit } from "@/lib/audit";
 import { BLOCK_LABELS, blockSchema, type BlockType } from "@/lib/blocks";
-import { sanitizeRichHtml } from "@/lib/sanitize";
+import { sanitizeCustomHtml, sanitizeRichHtml } from "@/lib/sanitize";
 
 const EDITABLE_TEMPLATES = ["default", "contact", "booking", "legal", "reviews", "landing"] as const;
 
@@ -38,6 +38,7 @@ function parsePageBlocks(raw: unknown): { ok: true; blocks: Block[] } | { ok: fa
     }
     const data = parsed.data as Block;
     if (data.type === "richText") data.html = normaliseMediaHtml(sanitizeRichHtml(String(data.html ?? "")));
+    if (data.type === "html") data.html = sanitizeCustomHtml(String(data.html ?? ""));
     out.push(data);
   }
   return { ok: true, blocks: out };

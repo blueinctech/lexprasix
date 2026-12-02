@@ -100,6 +100,14 @@ export const blockSchemas = {
   contactForm: z.object({ id, type: z.literal("contactForm"), heading: z.string().trim().max(160).default(""), text: z.string().trim().max(400).default("") }),
   calendly: z.object({ id, type: z.literal("calendly"), heading: z.string().trim().max(160).default(""), text: z.string().trim().max(400).default("") }),
   reviews: z.object({ id, type: z.literal("reviews"), heading: z.string().trim().max(160).default(""), text: z.string().trim().max(400).default("") }),
+  html: z.object({
+    id,
+    type: z.literal("html"),
+    heading: z.string().trim().max(160).default(""),
+    // Pasted HTML; cleaned by sanitizeCustomHtml on save and again when shown (no scripts or event handlers).
+    html: z.string().max(200_000),
+    width: z.enum(["narrow", "wide", "full"]).default("narrow"),
+  }),
   embed: z.object({
     id,
     type: z.literal("embed"),
@@ -133,6 +141,7 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   contactForm: "Contact form",
   calendly: "Booking calendar",
   reviews: "Reviews",
+  html: "Custom HTML",
   embed: "Embed (YouTube/Maps)",
 };
 

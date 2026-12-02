@@ -63,6 +63,50 @@ export function sanitizeRichHtml(html: string): string {
     .trim();
 }
 
+/**
+ * Pasted HTML for the "Custom HTML" page block. Broader than article text:
+ * layout tags plus class, style and id attributes are kept, so hand-built
+ * sections can be styled. Scripts, event handlers (onclick=…), forms, and
+ * iframes from unknown sites are removed, so pasted code can't run in visitors'
+ * browsers or reach the admin.
+ */
+export function sanitizeCustomHtml(html: string): string {
+  const common = ["class", "style", "id", "title", "aria-label", "aria-hidden", "role", "data-*"];
+  const layout = ["section", "article", "aside", "header", "footer", "nav", "main", "span", "small", "details", "summary", "dl", "dt", "dd", "abbr", "address", "time", "picture", "source", "video", "h1", "colgroup", "col"];
+  return sanitizeHtml(html, {
+    allowedTags: [
+      "p", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "a", "strong", "em", "b", "i", "u", "s", "sub", "sup", "mark",
+      "br", "hr", "blockquote", "cite", "code", "pre", "table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td",
+      "img", "figure", "figcaption", "iframe", "div", ...layout,
+    ],
+    allowedAttributes: {
+      "*": common,
+      a: ["href", "target", "rel"],
+      img: ["src", "alt", "width", "height", "loading", "srcset", "sizes"],
+      source: ["src", "srcset", "type", "media"],
+      video: ["src", "poster", "controls", "muted", "loop", "playsinline", "width", "height"],
+      iframe: ["src", "title", "allow", "allowfullscreen", "width", "height", "loading"],
+      th: ["colspan", "rowspan", "scope"],
+      td: ["colspan", "rowspan"],
+      ol: ["start", "type"],
+      time: ["datetime"],
+      details: ["open"],
+    },
+    allowedSchemes: ["http", "https", "mailto", "tel"],
+    allowedSchemesByTag: { img: ["http", "https"], source: ["https"], video: ["https"] },
+    allowProtocolRelative: false,
+    allowedIframeHostnames: EMBED_HOSTS,
+    transformTags: {
+      a: (_tag, attribs) => {
+        const external = attribs.target === "_blank";
+        return { tagName: "a", attribs: { ...attribs, ...(external && !(attribs.rel ?? "").includes("noopener") ? { rel: `${attribs.rel ? `${attribs.rel} ` : ""}noopener` } : {}) } };
+      },
+      iframe: (_tag, attribs) => ({ tagName: "iframe", attribs: { ...attribs, loading: "lazy" } }),
+    },
+    exclusiveFilter: (frame) => frame.tag === "iframe" && !frame.attribs.src,
+  }).trim();
+}
+
 /** Plain text (for excerpts, SEO fields, search). */
 export function plainText(value: string): string {
   return sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} })

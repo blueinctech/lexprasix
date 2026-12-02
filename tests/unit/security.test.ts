@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hashPassword, newPasswordSchema, verifyPassword } from "@/lib/auth/password";
 import { can, PERMISSIONS } from "@/lib/auth/permissions";
-import { addHeadingIds, plainText, sanitizeRichHtml } from "@/lib/sanitize";
+import { addHeadingIds, plainText, sanitizeCustomHtml, sanitizeRichHtml } from "@/lib/sanitize";
 import { windowStart } from "@/lib/security/rate-limit";
 import { safeRedirectPath } from "@/lib/security/request";
 import { safeKey } from "@/lib/storage";
@@ -76,5 +76,19 @@ describe("path and key safety", () => {
   });
   it("computes fixed rate-limit windows", () => {
     expect(windowStart(1_000_000, 600)).toBe(600_000);
+  });
+});
+
+describe("sanitizeCustomHtml (Custom HTML page block)", () => {
+  it("keeps layout, classes and inline styles", () => {
+    const out = sanitizeCustomHtml('<section class="grid" style="color:#112347"><div id="x"><h3>Fees</h3><table><tr><td colspan="2">N50,000</td></tr></table></div></section>');
+    expect(out).toContain('class="grid"');
+    expect(out).toContain("color:#112347");
+    expect(out).toContain('colspan="2"');
+  });
+  it("removes scripts, event handlers, javascript: links, forms and unknown iframes", () => {
+    const out = sanitizeCustomHtml('<script>alert(1)</script><img src="https://x.test/a.png" onerror="alert(1)"><a href="javascript:alert(1)">x</a><form action="https://evil.test"><input name="p"></form><iframe src="https://evil.test/"></iframe><iframe src="https://www.youtube.com/embed/abc"></iframe>');
+    expect(out).not.toMatch(/script|onerror|javascript:|<form|<input|evil\.test/);
+    expect(out).toContain("youtube.com/embed/abc");
   });
 });

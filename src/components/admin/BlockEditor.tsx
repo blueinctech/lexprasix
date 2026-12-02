@@ -17,6 +17,7 @@ type Spec =
   | { key: string; label: string; kind: "link" }
   | { key: string; label: string; kind: "image" }
   | { key: string; label: string; kind: "richtext" }
+  | { key: string; label: string; kind: "code"; hint?: string }
   | { key: string; label: string; kind: "select"; options: { value: string; label: string }[] }
   | { key: string; label: string; kind: "strings"; hint?: string }
   | { key: string; label: string; kind: "items"; fields: { key: string; label: string; multiline?: boolean }[] };
@@ -82,6 +83,16 @@ export const BLOCK_SPECS: Record<BlockType, Spec[]> = {
   contactForm: [{ key: "heading", label: "Heading", kind: "text" }, { key: "text", label: "Text", kind: "textarea" }],
   calendly: [{ key: "heading", label: "Heading", kind: "text" }, { key: "text", label: "Text", kind: "textarea" }],
   reviews: [{ key: "heading", label: "Heading", kind: "text" }, { key: "text", label: "Text", kind: "textarea" }],
+  html: [
+    { key: "heading", label: "Heading (optional)", kind: "text" },
+    {
+      key: "html",
+      label: "HTML code",
+      kind: "code",
+      hint: "Paste your HTML. Layout, classes and inline styles are kept. Scripts, onclick-style attributes, forms and iframes from other sites (anything other than YouTube, Vimeo or Google Maps) are removed when you save, to keep the site safe.",
+    },
+    { key: "width", label: "Width", kind: "select", options: [{ value: "narrow", label: "Narrow (like article text)" }, { value: "wide", label: "Wide (page width)" }, { value: "full", label: "Full width (edge to edge)" }] },
+  ],
   embed: [{ key: "title", label: "Title (for screen readers)", kind: "text" }, { key: "url", label: "Embed URL (YouTube, Vimeo or Google Maps, https)", kind: "url" }],
 };
 
@@ -205,6 +216,14 @@ function SpecField({ spec, block, images, onChange }: { spec: Spec; block: Block
         <div className="grid gap-1.5">
           {label}
           <textarea id={id} rows={3} value={String(v ?? "")} onChange={(e) => onChange(e.target.value)} className={inputCls} />
+        </div>
+      );
+    case "code":
+      return (
+        <div className="grid gap-1.5">
+          {label}
+          <textarea id={id} rows={12} spellCheck={false} value={String(v ?? "")} onChange={(e) => onChange(e.target.value)} className={cx(inputCls, "font-mono text-xs leading-relaxed")} placeholder="<div>…</div>" />
+          {spec.hint && <span className="text-xs text-slate-500">{spec.hint}</span>}
         </div>
       );
     case "number":

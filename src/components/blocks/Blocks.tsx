@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { AnyBlock, BlockOf } from "@/lib/blocks";
 import { getImage, getSettings, latestPosts, listDocuments, listServices, listTestimonials, resolveMediaInHtml } from "@/lib/content/queries";
 import { mediaBaseUrl } from "@/lib/env";
-import { sanitizeRichHtml } from "@/lib/sanitize";
+import { sanitizeCustomHtml, sanitizeRichHtml } from "@/lib/sanitize";
 import { FormRenderer } from "@/components/forms/FormRenderer";
 import { getFormDefinition } from "@/forms/registry";
 import { Carousel } from "@/components/ui/Carousel";
@@ -91,6 +91,15 @@ function Block({ block, asH1, template }: { block: AnyBlock; asH1: boolean; temp
       return <CalendlyBlock block={block} />;
     case "reviews":
       return <ReviewsBlock block={block} fullPage={template === "reviews"} />;
+    case "html": {
+      const inner = (
+        <>
+          {block.heading && <h2 className="mb-8 text-3xl sm:text-4xl">{block.heading}</h2>}
+          <div className="lp-custom-html" dangerouslySetInnerHTML={{ __html: sanitizeCustomHtml(block.html) }} />
+        </>
+      );
+      return <section className="py-12 sm:py-16">{block.width === "full" ? inner : <Container size={block.width === "wide" ? "default" : "narrow"}>{inner}</Container>}</section>;
+    }
     case "embed":
       return (
         <section className="py-12">
