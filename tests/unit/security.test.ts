@@ -106,3 +106,10 @@ describe("article Custom HTML blocks", () => {
     expect(out).not.toContain("data-custom-html");
   });
 });
+
+describe("plainText", () => {
+  it("keeps a space between block elements", () => {
+    expect(plainText("<h3>Company registration fees</h3><p>Company registration costs</p>")).toBe("Company registration fees Company registration costs");
+    expect(plainText("<p>One</p><p>Two</p><ul><li>a</li><li>b</li></ul>")).toBe("One Two a b");
+  });
+});

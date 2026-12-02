@@ -122,7 +122,9 @@ export function expandCustomHtml(html: string): string {
 
 /** Plain text (for excerpts, SEO fields, search). */
 export function plainText(value: string): string {
-  return sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} })
+  // A space where blocks end ("<h3>Fees</h3><p>Our…" → "Fees Our…"), so words don't run together.
+  const spaced = value.replace(/<\/(p|div|h[1-6]|li|td|th|tr|blockquote|section|article|header|footer|figcaption|dd|dt|summary)>|<br\s*\/?>/gi, "$& ");
+  return sanitizeHtml(spaced, { allowedTags: [], allowedAttributes: {} })
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&#8217;|&#039;/g, "'")
