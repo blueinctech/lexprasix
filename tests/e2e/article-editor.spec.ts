@@ -87,3 +87,37 @@ test("eye buttons highlight the sentences a check is about, without saving the h
   await expect(marks.first()).toBeVisible();
   await expect(page.locator(".ProseMirror .lp-analysis-mark", { hasText: "Company registration" })).not.toHaveCount(0);
 });
+
+test("custom HTML in an article survives saving and shows as real HTML in the preview", async ({ page }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  await page.goto("/admin/login/");
+  await page.getByLabel("Email").fill(admin().email);
+  await page.getByLabel(/^Password/).fill(admin().password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/admin\/$/, { timeout: 30_000 });
+
+  await page.goto("/admin/posts/new/");
+  await page.getByLabel("Title").first().fill(`Custom HTML test ${stamp}`);
+  await page.getByLabel("Article").click();
+  await page.keyboard.type("Intro paragraph.");
+  await page.getByRole("button", { name: "Insert custom HTML" }).click();
+  await page.getByLabel("HTML code").fill('<div class="fee-box" style="border:2px solid #c9a227;padding:12px"><strong>Fee:</strong> N50,000</div><script>alert(1)</script>');
+  await page.getByRole("button", { name: "Insert", exact: true }).click();
+  await expect(page.locator(".ProseMirror .lp-custom-html-editor")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Save & preview" }).click();
+  await expect(page).toHaveURL(/\/admin\/preview\/post\/[0-9a-f-]{36}\/$/, { timeout: 60_000 });
+  const box = page.locator(".lp-custom-html .fee-box");
+  await expect(box).toHaveText("Fee: N50,000");
+  await expect(box).toHaveCSS("border-top-width", "2px");
+  await expect(page.locator(".lp-custom-html script")).toHaveCount(0);
+
+  // Back in the editor the block is still there and can be edited.
+  await page.getByRole("link", { name: /Back to editor/ }).click();
+  const node = page.locator(".ProseMirror .lp-custom-html-editor");
+  await expect(node).toContainText("fee-box", { timeout: 30_000 });
+  await node.click();
+  await page.getByRole("button", { name: "Edit the selected custom HTML" }).click();
+  await expect(page.getByLabel("HTML code")).toHaveValue(/fee-box/);
+});

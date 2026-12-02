@@ -11,7 +11,7 @@ import {
   listServices,
   resolveMediaInHtml,
 } from "@/lib/content/queries";
-import { addHeadingIds, sanitizeRichHtml } from "@/lib/sanitize";
+import { addHeadingIds, expandCustomHtml, sanitizeRichHtml } from "@/lib/sanitize";
 import {
   absoluteUrl,
   articleNode,
@@ -45,7 +45,7 @@ type Page = NonNullable<Awaited<ReturnType<typeof getPageByPath>>>;
 export async function PostView({ post }: { post: Post }) {
   const settings = await getSettings();
   const path = `/${post.slug}/`;
-  const { html } = addHeadingIds(sanitizeRichHtml(post.html));
+  const { html } = addHeadingIds(expandCustomHtml(sanitizeRichHtml(post.html, { customHtml: true })));
   const crumbs = [
     { name: "Home", path: "/" },
     { name: "Blog", path: "/blog/" },

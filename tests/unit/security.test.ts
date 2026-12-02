@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hashPassword, newPasswordSchema, verifyPassword } from "@/lib/auth/password";
 import { can, PERMISSIONS } from "@/lib/auth/permissions";
-import { addHeadingIds, plainText, sanitizeCustomHtml, sanitizeRichHtml } from "@/lib/sanitize";
+import { addHeadingIds, expandCustomHtml, plainText, sanitizeCustomHtml, sanitizeRichHtml } from "@/lib/sanitize";
 import { windowStart } from "@/lib/security/rate-limit";
 import { safeRedirectPath } from "@/lib/security/request";
 import { safeKey } from "@/lib/storage";
@@ -90,5 +90,19 @@ describe("sanitizeCustomHtml (Custom HTML page block)", () => {
     const out = sanitizeCustomHtml('<script>alert(1)</script><img src="https://x.test/a.png" onerror="alert(1)"><a href="javascript:alert(1)">x</a><form action="https://evil.test"><input name="p"></form><iframe src="https://evil.test/"></iframe><iframe src="https://www.youtube.com/embed/abc"></iframe>');
     expect(out).not.toMatch(/script|onerror|javascript:|<form|<input|evil\.test/);
     expect(out).toContain("youtube.com/embed/abc");
+  });
+});
+
+describe("article Custom HTML blocks", () => {
+  const stored = `<p>Intro</p><div data-custom-html="&lt;section class=&quot;box&quot; style=&quot;color:red&quot;&gt;Hi&lt;/section&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;"></div>`;
+  it("is kept for articles and shown as cleaned HTML", () => {
+    const out = expandCustomHtml(sanitizeRichHtml(stored, { customHtml: true }));
+    expect(out).toContain('<div class="lp-custom-html"><section class="box" style="color:red">Hi</section>');
+    expect(out).not.toMatch(/script|onerror/);
+  });
+  it("is dropped where custom HTML isn't allowed (e.g. comments)", () => {
+    const out = expandCustomHtml(sanitizeRichHtml(stored));
+    expect(out).not.toContain("section");
+    expect(out).not.toContain("data-custom-html");
   });
 });

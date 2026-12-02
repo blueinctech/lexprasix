@@ -65,7 +65,7 @@ export function PostEditor({
                   maxLength={600}
                   hint="Shown on article cards and used as the meta description when none is set. Leave empty to use the first lines of the article."
                 />
-                <RichTextEditor name="html" initialHtml={post.html} label="Article" minHeight="28rem" />
+                <RichTextEditor name="html" initialHtml={post.html} label="Article" minHeight="28rem" allowCustomHtml />
               </div>
             </Card>
             <SeoPanel

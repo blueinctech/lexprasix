@@ -76,7 +76,7 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
       authorId = user.authorId;
     }
 
-    const html = normaliseMediaHtml(sanitizeRichHtml(parsed.data.html));
+    const html = normaliseMediaHtml(sanitizeRichHtml(parsed.data.html, { customHtml: true }));
     const excerpt = parsed.data.excerpt || plainText(html).slice(0, 280);
     const bodyChanged = !prev || prev.html !== html;
     const now = new Date();

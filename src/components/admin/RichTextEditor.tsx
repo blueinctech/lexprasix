@@ -6,15 +6,32 @@ import Youtube from "@tiptap/extension-youtube";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CustomHtml } from "./customHtmlNode";
 import { AnalysisHighlight, applyHighlights, HIGHLIGHT_EVENT, type HighlightDetail } from "./analysisHighlight";
 import { MediaBrowser } from "./MediaPicker";
 
 // Rich-text editor for articles and page text. Writes HTML into a hidden input
 // named `name`; the server sanitises it again before saving.
 
-export function RichTextEditor({ name, initialHtml, label = "Content", minHeight = "18rem", onChange }: { name?: string; initialHtml: string; label?: string; minHeight?: string; onChange?: (html: string) => void }) {
+export function RichTextEditor({
+  name,
+  initialHtml,
+  label = "Content",
+  minHeight = "18rem",
+  onChange,
+  allowCustomHtml = false,
+}: {
+  name?: string;
+  initialHtml: string;
+  label?: string;
+  minHeight?: string;
+  onChange?: (html: string) => void;
+  /** Articles only: the "HTML" button for pasting custom HTML blocks. */
+  allowCustomHtml?: boolean;
+}) {
   const [html, setHtml] = useState(initialHtml);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [htmlDialog, setHtmlDialog] = useState<{ value: string; editing: boolean } | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const editor = useEditor({
     immediatelyRender: false,
@@ -28,6 +45,7 @@ export function RichTextEditor({ name, initialHtml, label = "Content", minHeight
       Youtube.configure({ nocookie: true, controls: true, modestBranding: true, width: 640, height: 360 }),
       // Shading for the SEO & readability panel's "eye" buttons (never saved).
       AnalysisHighlight,
+      ...(allowCustomHtml ? [CustomHtml] : []),
     ],
     content: initialHtml,
     editorProps: { attributes: { class: "prose-lp max-w-none px-4 py-3 focus:outline-none", "aria-label": label, role: "textbox", "aria-multiline": "true" } },
@@ -55,11 +73,25 @@ export function RichTextEditor({ name, initialHtml, label = "Content", minHeight
       <span className="text-sm font-medium text-slate-800">{label}</span>
       {name && <input type="hidden" name={name} value={html} />}
       <div className="overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-navy-700 focus-within:ring-2 focus-within:ring-navy-700/15">
-        {editor ? <Toolbar editor={editor} onImage={() => setPickerOpen(true)} /> : <div className="h-10 border-b border-slate-200 bg-slate-50" />}
+        {editor ? <Toolbar editor={editor} onImage={() => setPickerOpen(true)} onHtml={allowCustomHtml ? (current) => setHtmlDialog(current === null ? { value: "", editing: false } : { value: current, editing: true }) : undefined} /> : <div className="h-10 border-b border-slate-200 bg-slate-50" />}
         <div style={{ minHeight }} className="max-h-[70vh] overflow-y-auto">
           <EditorContent editor={editor} />
         </div>
       </div>
+      {htmlDialog && (
+        <CustomHtmlDialog
+          initial={htmlDialog.value}
+          editing={htmlDialog.editing}
+          onClose={() => setHtmlDialog(null)}
+          onSave={(code) => {
+            if (!editor) return;
+            if (htmlDialog.editing) editor.chain().focus().updateAttributes("customHtml", { html: code }).run();
+            else if (editor.chain().focus().insertContent({ type: "customHtml", attrs: { html: code } }).run()) editor.commands.createParagraphNear();
+            setHtmlDialog(null);
+          }}
+          onRemove={htmlDialog.editing ? () => { editor?.chain().focus().deleteSelection().run(); setHtmlDialog(null); } : undefined}
+        />
+      )}
       <MediaBrowser
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
@@ -71,7 +103,56 @@ export function RichTextEditor({ name, initialHtml, label = "Content", minHeight
   );
 }
 
-function Toolbar({ editor, onImage }: { editor: Editor; onImage: () => void }) {
+/** Paste or edit a block of custom HTML (articles). */
+function CustomHtmlDialog({ initial, editing, onClose, onSave, onRemove }: { initial: string; editing: boolean; onClose: () => void; onSave: (code: string) => void; onRemove?: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [code, setCode] = useState(initial);
+  useEffect(() => {
+    if (ref.current && !ref.current.open) ref.current.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} onClose={onClose} aria-labelledby="custom-html-title" className="m-auto w-[min(48rem,94vw)] rounded-xl p-0 shadow-2xl backdrop:bg-slate-900/50">
+      <div className="border-b border-slate-200 px-5 py-3">
+        <h2 id="custom-html-title" className="text-sm font-semibold">{editing ? "Edit custom HTML" : "Insert custom HTML"}</h2>
+      </div>
+      <div className="grid gap-2 p-5">
+        <label htmlFor="custom-html-code" className="text-sm font-medium text-slate-800">HTML code</label>
+        <textarea
+          id="custom-html-code"
+          rows={14}
+          spellCheck={false}
+          autoFocus
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="<div>…</div>"
+          className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs leading-relaxed focus:border-navy-700 focus:outline-none focus:ring-2 focus:ring-navy-700/15"
+        />
+        <p className="text-xs text-slate-500">
+          Layout, classes and inline styles are kept. Scripts, onclick-style attributes, forms and iframes from other sites (anything other than YouTube, Vimeo or Google Maps) are removed on the website, to keep it safe. Use Save &amp; preview to see the result.
+        </p>
+      </div>
+      <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-3">
+        <div>
+          {onRemove && (
+            <button type="button" onClick={onRemove} className="text-sm text-red-700 hover:underline">
+              Remove this block
+            </button>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            Cancel
+          </button>
+          <button type="button" disabled={!code.trim()} onClick={() => onSave(code.trim())} className="rounded-lg bg-navy-900 px-3 py-2 text-sm font-medium text-white hover:bg-navy-800 disabled:opacity-40">
+            {editing ? "Update" : "Insert"}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function Toolbar({ editor, onImage, onHtml }: { editor: Editor; onImage: () => void; onHtml?: (current: string | null) => void }) {
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -86,6 +167,7 @@ function Toolbar({ editor, onImage }: { editor: Editor; onImage: () => void }) {
       link: e.isActive("link"),
       table: e.isActive("table"),
       image: e.isActive("image"),
+      customHtml: e.isActive("customHtml"),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
@@ -141,6 +223,11 @@ function Toolbar({ editor, onImage }: { editor: Editor; onImage: () => void }) {
       <T label="Image from media library" onClick={onImage}>Image</T>
       <T label="Image from URL" onClick={imageByUrl}>Img URL</T>
       <T label="YouTube video" onClick={youtube}>▶ YouTube</T>
+      {onHtml && (
+        <T label={s.customHtml ? "Edit the selected custom HTML" : "Insert custom HTML"} active={s.customHtml} onClick={() => onHtml(s.customHtml ? String(editor.getAttributes("customHtml").html ?? "") : null)}>
+          {s.customHtml ? "Edit HTML" : "</> HTML"}
+        </T>
+      )}
       {s.image && <T label="Alt text for the selected image" onClick={altText}>Alt text</T>}
       {!s.table ? (
         <T label="Insert table" onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>Table</T>

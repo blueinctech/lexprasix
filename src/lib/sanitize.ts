@@ -6,7 +6,12 @@ import sanitizeHtml from "sanitize-html";
 
 const EMBED_HOSTS = ["www.youtube.com", "youtube.com", "www.youtube-nocookie.com", "player.vimeo.com", "www.google.com", "maps.google.com"];
 
-export function sanitizeRichHtml(html: string): string {
+/**
+ * `customHtml`: keep article "Custom HTML" blocks (`<div data-custom-html="…">`, the
+ * pasted code stored in the attribute). Only articles pass it; comments and other
+ * text never can. The code is shown on the site via expandCustomHtml.
+ */
+export function sanitizeRichHtml(html: string, opts: { customHtml?: boolean } = {}): string {
   return sanitizeHtml(html, {
     allowedTags: [
       "p", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "a", "strong", "em", "b", "i", "u", "s", "sub", "sup", "mark",
@@ -22,7 +27,7 @@ export function sanitizeRichHtml(html: string): string {
       h2: ["id"],
       h3: ["id"],
       h4: ["id"],
-      div: ["data-embed"],
+      div: ["data-embed", ...(opts.customHtml ? ["data-custom-html"] : [])],
       ol: ["start"],
     },
     allowedSchemes: ["http", "https", "mailto", "tel"],
@@ -105,6 +110,14 @@ export function sanitizeCustomHtml(html: string): string {
     },
     exclusiveFilter: (frame) => frame.tag === "iframe" && !frame.attribs.src,
   }).trim();
+}
+
+const decodeAttr = (v: string) =>
+  v.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
+/** Turns stored article Custom HTML blocks into real (cleaned) HTML for display. Run after sanitizeRichHtml. */
+export function expandCustomHtml(html: string): string {
+  return html.replace(/<div data-custom-html="([^"]*)"><\/div>/g, (_m, code: string) => `<div class="lp-custom-html">${sanitizeCustomHtml(decodeAttr(code))}</div>`);
 }
 
 /** Plain text (for excerpts, SEO fields, search). */
