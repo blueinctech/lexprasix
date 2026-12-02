@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { submitFormAction } from "@/app/actions/forms";
+import { Turnstile, TURNSTILE_PROMPT, useTurnstileEnabled } from "@/components/security/Turnstile";
 import { Icon } from "@/components/ui/Icon";
 
 const CONSENT = "I agree to receive occasional emails from LexPraxis Solicitors and can unsubscribe at any time. See our privacy policy.";
@@ -18,6 +19,9 @@ export function NewsletterForm({ variant = "dark" }: { variant?: "dark" | "band"
   const key = useRef("");
   const startedAt = useRef(0);
   const [hp, setHp] = useState("");
+  const turnstileOn = useTurnstileEnabled();
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileRound, setTurnstileRound] = useState(0);
 
   useEffect(() => {
     key.current = crypto.randomUUID();
@@ -31,8 +35,10 @@ export function NewsletterForm({ variant = "dark" }: { variant?: "dark" | "band"
       onSubmit={(e) => {
         e.preventDefault();
         if (!consent) return setMessage({ ok: false, text: "Please agree to receive emails from us." });
+        if (turnstileOn && !turnstileToken) return setMessage({ ok: false, text: TURNSTILE_PROMPT });
         start(async () => {
-          const res = await submitFormAction({ formId: "newsletter", values: { email }, website: hp, elapsedMs: Date.now() - startedAt.current, idempotencyKey: key.current, pagePath: location.pathname, consent: { text: CONSENT } }).catch(() => null);
+          const res = await submitFormAction({ formId: "newsletter", values: { email }, website: hp, elapsedMs: Date.now() - startedAt.current, idempotencyKey: key.current, pagePath: location.pathname, consent: { text: CONSENT }, turnstileToken }).catch(() => null);
+          if (res?.status !== "success") setTurnstileRound((n) => n + 1);
           if (res?.status === "success") {
             setMessage({ ok: true, text: res.message });
             (window.dataLayer ??= []).push({ event: "newsletter_signup" });
@@ -46,6 +52,7 @@ export function NewsletterForm({ variant = "dark" }: { variant?: "dark" | "band"
         </p>
       ) : (
         <>
+          <Turnstile onToken={setTurnstileToken} resetSignal={turnstileRound} theme="dark" action="newsletter" className="mb-3 min-h-[65px] w-full max-w-[400px]" />
           <div className={band ? "flex h-14 items-center rounded-full border border-white/25 bg-white/[0.13] p-0.5" : "flex gap-2"}>
             <label htmlFor={`${id}-email`} className="sr-only">
               Email address

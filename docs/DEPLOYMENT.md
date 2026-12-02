@@ -43,6 +43,7 @@ Set these in Vercel (Production and Preview separately). Names and meaning are i
 | `NEXT_PUBLIC_MEDIA_URL` | `https://media.lexpraxisng.com` | same |
 | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `EMAIL_STAFF_TO` | real | real key, but `EMAIL_STAFF_TO` set to a test inbox |
 | `CRON_SECRET` | random | random |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget for lexpraxisng.com | leave empty (the widget only accepts its listed hostnames, so previews skip the check) |
 | `ENQUIRY_RETENTION_DAYS` | agreed with the firm (e.g. `730`) | `30` |
 
 ## 4. Database migrations

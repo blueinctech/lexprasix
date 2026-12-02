@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Kotta_One, Lora } from "next/font/google";
+import { TurnstileProvider } from "@/components/security/Turnstile";
+import { turnstileSiteKey } from "@/lib/security/turnstile";
 import "./globals.css";
 
 // Same typefaces as the WordPress theme: Lora headings, Inter text, Kotta One for the footer quote.
@@ -20,7 +22,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en-NG" className={`${lora.variable} ${inter.variable} ${kotta.variable}`}>
-      <body>{children}</body>
+      <body>
+        <TurnstileProvider siteKey={turnstileSiteKey()}>{children}</TurnstileProvider>
+      </body>
     </html>
   );
 }

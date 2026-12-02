@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { submitCommentAction } from "@/app/actions/forms";
+import { Turnstile, TURNSTILE_PROMPT, useTurnstileEnabled } from "@/components/security/Turnstile";
 import { buttonClass } from "@/components/ui/primitives";
 
 // "Leave a comment" form under blog posts. Comments are held for approval;
@@ -34,6 +35,9 @@ export function CommentForm({ postId }: { postId: string }) {
   const [done, setDone] = useState("");
   const [error, setError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
+  const turnstileOn = useTurnstileEnabled();
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileRound, setTurnstileRound] = useState(0);
 
   useEffect(() => {
     started.current = Date.now();
@@ -50,6 +54,7 @@ export function CommentForm({ postId }: { postId: string }) {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
+    if (turnstileOn && !turnstileToken) return setError(TURNSTILE_PROMPT);
     setPending(true);
     setError("");
     setFields({});
@@ -62,6 +67,7 @@ export function CommentForm({ postId }: { postId: string }) {
         comment: String(fd.get("comment") ?? ""),
         website: String(fd.get("website") ?? ""),
         elapsedMs: Date.now() - started.current,
+        turnstileToken,
       });
       if (res.ok) {
         setDone(res.message);
@@ -75,6 +81,8 @@ export function CommentForm({ postId }: { postId: string }) {
       setError("We couldn't post your comment just now. Please try again later.");
     } finally {
       setPending(false);
+      // Each security-check token works once.
+      setTurnstileRound((n) => n + 1);
     }
   }
 
@@ -119,6 +127,7 @@ export function CommentForm({ postId }: { postId: string }) {
         {/* Hidden from people; bots fill it in. */}
         <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0" />
         <div className="sm:col-span-2">
+          <Turnstile onToken={setTurnstileToken} resetSignal={turnstileRound} action="comment" className="mb-4 min-h-[65px] w-full max-w-[400px]" />
           {error && (
             <p role="alert" className="mb-3 text-[0.875rem] text-red-700">
               {error}
